@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autonomy at Sea · Live Perception</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1320;color:#dce8f4;font:14px system-ui,sans-serif}header{background:linear-gradient(110deg,#16365d,#11435a);border-bottom:3px solid #448cdf;padding:16px 22px}h1{font-size:23px;margin:0 0 4px}header p{color:#a9c6e3;margin:0}main{max-width:1700px;margin:auto;padding:15px;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(330px,1fr);gap:14px}.panel{background:#172230;border:1px solid #2b3d50;border-radius:10px;padding:14px;min-width:0}h2{font-size:16px;color:#8ec5ff;margin:0}h3{font-size:13px;margin:14px 0 6px;color:#a9c6e3}.badge{font-size:11px;font-weight:750;padding:4px 8px;border-radius:12px;background:#324358;color:#ceecff}.badge.live{background:#125c4e;color:#98f0cb}.badge.error,.badge.stale,.badge.disconnected{background:#7a2839;color:#ffd1da}.badge.running{background:#244c77}.heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.main-video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#050c14;border:1px solid #324358;border-radius:6px}.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}button,select{background:#244564;color:white;border:1px solid #42627d;border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer}button:hover{background:#285d94}select{min-width:190px}.statbar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.stat{background:#0e1827;border-radius:6px;padding:10px;min-width:0}.stat label{display:block;color:#9db1c5;font-size:10px;text-transform:uppercase}.stat strong{display:block;font-size:20px;margin-top:2px}.models{display:grid;gap:8px}.model{background:#0f1b2a;border:1px solid #2d4054;border-radius:7px;padding:10px}.model h3{margin:0;font-size:14px;color:#c9e5ff}.model .heading{margin:0 0 7px}.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.metric-row span{color:#a6b9cb;font-size:11px}.metric-row strong{display:block;color:#e3effa;font-size:16px;margin-top:2px}.detail,.muted{font-size:12px;color:#9db1c5;margin:6px 0;overflow-wrap:anywhere}.detections{max-height:75px;overflow:auto;list-style:none;padding:0;margin:5px 0 0}.detections li{font-size:12px;padding:3px 0;border-bottom:1px solid #26384a}.events{list-style:none;padding:0;max-height:140px;overflow:auto}.events li{padding:5px 0;border-bottom:1px solid #26384a;font-size:12px}.notice{color:#ffbf86;overflow-wrap:anywhere;font-size:12px}.warn{color:#fbd18b;font-size:12px;line-height:1.5}footer{padding:4px 16px 18px;color:#9db1c5;font-size:12px;text-align:center}.disconnected .models{opacity:.55}@media(max-width:950px){main{grid-template-columns:1fr}}@media(max-width:550px){.statbar{grid-template-columns:1fr 1fr}.controls select{flex:1}}
+</style></head><body>
+<header><h1>Maritime Perception Console</h1><p>Autonomy at Sea · Local multi-model research prototype</p></header>
+<main>
+<section class="panel"><div class="heading"><h2>Live perception</h2><span class="badge" id="camera">Starting</span></div>
+<div class="controls"><label for="choice">View</label><select id="choice"><option value="raw">Raw camera · fastest</option><option value="yolo" selected>YOLO detection</option><option value="tracking">LLM-Maritime tracking</option><option value="rfdetr">RF-DETR detection</option><option value="unet">U-Net mask</option></select><button id="reconnect">Reconnect feed</button><a id="save" href="/snapshot/yolo" style="color:#9fcfff">Save latest model frame</a></div>
+<img class="main-video" id="feed" alt="Selected live perception feed">
+<p class="detail" id="view-note">Waiting for selected model output.</p>
+<div class="statbar"><div class="stat"><label>Source</label><strong id="source">—</strong></div><div class="stat"><label>Captured frames</label><strong id="captures">0</strong></div><div class="stat"><label>Latest capture age</label><strong id="age">—</strong></div></div>
+<p class="notice" id="notice" role="status"></p><p class="warn">Observation only. No verified collision, range, bearing, or vessel-control output.</p>
+<h3>Worker activity</h3><ul class="events" id="events"></ul></section>
+<section class="panel"><div class="heading"><h2>All perception metrics</h2><span class="badge" id="connection">Connecting</span></div><p class="muted">All models remain active. Metrics are each worker's latest result, independent of the selected video frame.</p><div class="models" id="panels"></div></section>
+</main><footer>Localhost · Single preview stream · Independent latest-result metrics, not fused detections. Inference time excludes display latency.</footer>
+<script>
+"use strict";
+const names={yolo:"YOLO vessel detection",tracking:"LLM-Maritime · ByteTrack",rfdetr:"RF-DETR Nano",unet:"U-Net water mask"};
+const $=id=>document.getElementById(id);
+for(const [key,name] of Object.entries(names)){
+ const card=document.createElement("article");card.className="model";card.id=key;
+ card.innerHTML='<div class="heading"><h3></h3><span class="badge state">Starting</span></div><div class="metric-row"><span>Inference<strong class="latency">—</strong></span><span>Output FPS<strong class="fps">—</strong></span><span>Processed<strong class="processed">0</strong></span></div><p class="detail frame"></p><p class="detail summary"></p><ul class="detections"></ul><p class="notice error"></p>';
+ card.querySelector("h3").textContent=name;$("panels").append(card);
+}
+function badge(el,text){el.textContent=text;el.classList.remove("live","running","error","stale","disconnected","starting","ready","ended","connecting");el.classList.add(String(text).toLowerCase())}
+function num(x,unit=""){return x==null?"—":x+unit}
+let busy=false,timer,latest=null;
+function selectFeed(){const key=$("choice").value;$("feed").src="/preview/"+key+"?t="+Date.now();$("save").hidden=key==="raw";if(key!=="raw")$("save").href="/snapshot/"+key;updateNote();}
+function updateNote(){const key=$("choice").value;if(!latest){$("view-note").textContent="Waiting for source…";return}
+ if(key==="raw"){$("view-note").textContent="Latest raw source · preview capped at 15 FPS · no inference required";return}
+ const m=latest.models[key];$("view-note").textContent=names[key]+" · newest available output · latest result frame "+num(m.frame_id)+" · age "+num(m.frame_age_s," s")+(m.state==="Stale"?" · OLD RESULT":"")+(key==="unet"?" · cyan = positive mask, navigability unverified":"");}
+async function poll(){
+ if(busy)return;busy=true;clearTimeout(timer);
+ try{
+  const res=await fetch("/api/multi_status",{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if(!res.ok)throw Error("HTTP "+res.status);
+  const s=await res.json();latest=s;document.body.classList.remove("disconnected");badge($("connection"),"Live");
+  $("source").textContent=s.source;badge($("camera"),s.camera_state);$("captures").textContent=s.capture_frames;$("age").textContent=num(s.camera_age_s," s");$("notice").textContent=s.camera_error||"";
+  for(const [key,m] of Object.entries(s.models)){
+   const panel=$(key), q=sel=>panel.querySelector(sel);badge(q(".state"),m.state);
+   const active=["Live","Running"].includes(m.state)&&m.frame_id!==null;
+   q(".latency").textContent=num(active?m.latency_ms:null," ms");q(".fps").textContent=num(active?m.fps:null);q(".processed").textContent=m.processed;
+   q(".frame").textContent="Frame "+num(m.frame_id)+" · age "+num(m.frame_age_s," s")+" · "+m.device+" · target "+m.target_fps+" FPS"+(m.state==="Stale"?" · OLD RESULT":"");
+   q(".summary").textContent=key==="unet"?(m.positive_mask_fraction==null?"Waiting for mask":(100*m.positive_mask_fraction).toFixed(1)+"% positive mask"):m.detections.length+" detections"+(key==="tracking"?" · "+m.detections.filter(d=>d.track_id!==null).length+" assigned IDs":key==="rfdetr"&&m.boat_count!=null?" · "+m.boat_count+" boats":"");
+   q(".detections").replaceChildren(...m.detections.map(d=>{const li=document.createElement("li");li.textContent=(d.track_id!=null?"#"+d.track_id+" · ":"")+d.name+" · "+(d.confidence*100).toFixed(1)+"%";return li;}));q(".error").textContent=m.error||"";
+  }
+  $("events").replaceChildren(...s.events.map(e=>{const li=document.createElement("li");li.textContent=e.time+" · "+e.message;return li;}));updateNote();
+ }catch(e){document.body.classList.add("disconnected");badge($("camera"),"Disconnected");badge($("connection"),"Disconnected");$("notice").textContent=e.message;for(const key of Object.keys(names))badge($(key).querySelector(".state"),"Disconnected");$("view-note").textContent="Status unavailable; displayed image may be old.";}
+ finally{busy=false;timer=setTimeout(poll,500);}
+}
+$("choice").addEventListener("change",selectFeed);$("reconnect").addEventListener("click",selectFeed);$("feed").addEventListener("error",()=>{$("view-note").textContent="Preview unavailable; use Reconnect feed."});selectFeed();poll();
+</script></body></html>

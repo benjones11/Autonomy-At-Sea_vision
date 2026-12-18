@@ -1,0 +1,516 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Maritime MCP Dashboard — Live</title><style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a192f;
+            color: #e6f1ff;
+            line-height: 1.6;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #0c4a6e 100%);
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border-bottom: 3px solid #3b82f6;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            color: #60a5fa;
+            margin-bottom: 5px;
+        }
+        
+        .header .subtitle {
+            color: #93c5fd;
+            font-size: 14px;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 350px 1fr 400px;
+            gap: 20px;
+            padding: 20px;
+            height: calc(100vh - 120px);
+        }
+        
+        .panel {
+            background: #1a2332;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid #2d3748;
+            overflow-y: auto;
+        }
+        
+        .panel h2 {
+            color: #60a5fa;
+            margin-bottom: 15px;
+            font-size: 18px;
+            border-bottom: 2px solid #3b82f6;
+            padding-bottom: 8px;
+        }
+        
+        /* Control Panel */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .vessel-status {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #10b981;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #2d3748;
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-label {
+            color: #94a3b8;
+            font-size: 13px;
+        }
+        
+        .status-value {
+            color: #e0e7ff;
+            font-weight: bold;
+        }
+        
+        .quick-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(59, 130, 246, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: linear-gradient(135deg, #475569 0%, #334155 100%);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+        
+        .btn-warning:hover {
+            background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+        }
+        
+        .custom-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #2d3748;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #e0e7ff;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        
+        .custom-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+        
+        /* Activity Feed */
+        .activity-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .activity-item {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #3b82f6;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .activity-time {
+            color: #64748b;
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+        
+        .activity-type {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        
+        .type-iteration { background: #1e40af; color: #dbeafe; }
+        .type-tool { background: #7c3aed; color: #ede9fe; }
+        .type-result { background: #059669; color: #d1fae5; }
+        .type-response { background: #0891b2; color: #cffafe; }
+        .type-error { background: #dc2626; color: #fee2e2; }
+        
+        .activity-content {
+            color: #cbd5e1;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        
+        .tool-call {
+            background: #1e1b4b;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #c4b5fd;
+        }
+        
+        .tool-result {
+            background: #064e3b;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #a7f3d0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        /* Visualization Panel */
+        .viz-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .image-display {
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .image-display img {
+            max-width: 100%;
+            border-radius: 4px;
+            border: 2px solid #2d3748;
+        }
+        
+        .image-display h3 {
+            color: #60a5fa;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .no-image {
+            color: #64748b;
+            padding: 40px;
+            font-style: italic;
+        }
+
+        /* Perception Results panel (one card per detector) */
+        .perception-summary {
+            color: #cbd5e1;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .detector-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            text-align: left;
+        }
+
+        .detector-card {
+            background: #1e293b;
+            border-radius: 4px;
+            padding: 8px 10px;
+            border-left: 4px solid #10b981;
+            font-size: 12px;
+        }
+
+        .detector-card.error { border-left-color: #ef4444; }
+        .detector-card.skipped { border-left-color: #64748b; }
+
+        /* Name on the left, count on the right, on one line */
+        .detector-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 4px;
+        }
+
+        .detector-card .detector-name {
+            color: #e0e7ff;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .detector-card .detector-count {
+            color: #a7f3d0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .detector-card ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            color: #94a3b8;
+        }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .metric-box {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 6px;
+            border-left: 4px solid #10b981;
+        }
+        
+        .metric-label {
+            color: #94a3b8;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .metric-value {
+            color: #e0e7ff;
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        .badge-idle { background: #475569; color: #f1f5f9; }
+        .badge-running { background: #3b82f6; color: #dbeafe; animation: pulse 2s infinite; }
+        .badge-success { background: #10b981; color: #d1fae5; }
+        .badge-error { background: #ef4444; color: #fee2e2; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        .spinner {
+            border: 3px solid #2d3748;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .timestamp {
+            color: #64748b;
+            font-size: 10px;
+        }
+        
+        pre {
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+    
+.container{grid-template-columns:minmax(205px, 1fr) minmax(360px, 2.15fr) minmax(240px, 1.2fr);gap:14px;padding:16px;height:calc(100vh - 99px)}
+.panel{padding:15px;min-width:0}
+.header{padding:16px 20px}
+.header h1{font-size:25px}
+.image-display img,.main-video{width:100%;aspect-ratio:16/9;object-fit:contain;background:#050d18;display:block}
+.main-video{border:1px solid #2d3748;border-radius:6px}
+.video-region{position:relative}
+.video-region .status-badge{position:absolute;top:10px;left:10px}
+.section-title{color:#60a5fa;font-size:15px;margin:18px 0 10px}
+.status-value{text-align:right;font-size:13px;overflow-wrap:anywhere}
+.activity-feed{gap:8px}.activity-item{padding:10px}
+.muted{color:#94a3b8;font-size:12px}
+.module-note{padding:10px;background:#0f172a;border-radius:6px;color:#94a3b8;font-size:12px}
+.action{display:block;width:100%;text-decoration:none;text-align:center;margin-top:8px}
+#notice{color:#fbbf24;font-size:12px;margin-top:8px}
+@media(max-width:1050px){.container{height:auto;grid-template-columns:1fr 2fr}.panel:last-child{grid-column:1/-1}}
+@media(max-width:710px){.container{grid-template-columns:1fr}.panel:last-child{grid-column:auto}}
+</style></head><body>
+<header class="header"><h1>⚓ Maritime MCP Dashboard</h1><div class="subtitle">Autonomy at Sea · Live camera perception · Local research prototype</div></header>
+<main class="container">
+<section class="panel">
+<h2>Mission Control</h2>
+<div class="vessel-status">
+<h3 style="color:#10b981">System Status</h3>
+<div class="status-item"><span class="status-label">Camera</span><span class="status-value">See3CAM USB</span></div>
+<div class="status-item"><span class="status-label">Pipeline</span><span class="status-badge badge-idle" id="state">Starting</span></div>
+<div class="status-item"><span class="status-label">Compute device</span><span class="status-value" id="device">—</span></div>
+<div class="status-item"><span class="status-label">Last frame age</span><span class="status-value" id="age">—</span></div>
+<div class="status-item"><span class="status-label">Hosting</span><span class="status-value">Localhost</span></div>
+</div>
+<h3 class="section-title">Raw camera feed</h3>
+<div class="image-display" style="padding:5px"><img id="raw" src="/stream/raw" alt="Raw camera frame"></div>
+<p class="muted">Synchronized to the latest processed frame.</p>
+<h3 class="section-title">Quick commands</h3>
+<button class="btn btn-primary action" id="reconnect">Reconnect previews</button>
+<button class="btn btn-secondary action" id="save">Save YOLO frame</button>
+<div id="notice" role="status"></div>
+<h3 class="section-title">Vessel telemetry</h3>
+<div class="module-note">Position, heading and speed: not connected. Observation only; no vessel-control commands are enabled.</div>
+</section>
+<section class="panel">
+<h2>Live maritime perception</h2>
+<div class="video-region"><img class="main-video" id="annotated" src="/stream/annotated" alt="Live YOLO annotated stream"><span class="status-badge badge-idle" id="videoState">Starting</span></div>
+<p class="muted" style="margin-top:8px">YOLO vessel detections · latest-frame processing</p>
+<h3 class="section-title">System Activity Feed</h3>
+<div id="activity" class="activity-feed" aria-live="polite"><div class="activity-item">Waiting for local perception worker…</div></div>
+</section>
+<section class="panel">
+<h2>Visualizations &amp; Data</h2>
+<div class="metrics">
+<div class="metric-box"><div class="metric-label">YOLO detections</div><div class="metric-value" id="count">—</div></div>
+<div class="metric-box"><div class="metric-label">Inference latency</div><div class="metric-value" id="latency">—</div></div>
+<div class="metric-box"><div class="metric-label">Processed FPS</div><div class="metric-value" id="fps">—</div></div>
+<div class="metric-box"><div class="metric-label">Frames analyzed</div><div class="metric-value" id="processed">0</div></div>
+</div>
+<div class="image-display" style="margin-top:15px">
+<h3>Perception Results</h3>
+<div class="detector-cards">
+<div class="detector-card"><div class="detector-header"><span class="detector-name">YOLO</span><span class="detector-count" id="detectorCount">—</span></div><ul id="detections"><li>Waiting for inference…</li></ul></div>
+<div class="detector-card skipped"><div class="detector-name">RF-DETR</div><div class="muted">Not enabled in live mode</div></div>
+<div class="detector-card skipped"><div class="detector-name">LLM-Maritime tracking</div><div class="muted">Not enabled in live mode</div></div>
+</div></div>
+<div class="image-display" style="margin-top:12px"><h3>Water Segmentation</h3><div class="module-note">U-Net not connected to the live pipeline.</div></div>
+<p class="muted" style="margin-top:12px">Prediction latency is not full camera-to-display latency. No internet assets are loaded.</p>
+</section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let lastEvents = "";
+function setState(state) {
+  const badge = state === "Live" ? "badge-success" : state === "Error" || state === "Stale" || state === "Disconnected" ? "badge-error" : "badge-idle";
+  for (const id of ["state","videoState"]) { $(id).className = "status-badge " + badge; $(id).textContent = state; }
+}
+function text(id, value) { $(id).textContent = value; }
+async function poll() {
+  try {
+    const r = await fetch("/api/live_status", {cache:"no-store"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const s = await r.json();
+    setState(s.state);
+    text("device",s.device);
+    text("age",s.last_frame_age_s === null ? "—" : s.last_frame_age_s + " s");
+    const valid = s.state === "Live" && s.processed_frames > 0;
+    text("count",valid ? s.detections.length : "—");
+    text("detectorCount",valid ? s.detections.length : "—");
+    text("latency",valid && s.latency_ms !== null ? s.latency_ms + " ms" : "—");
+    text("fps",valid && s.fps !== null ? s.fps : "—");
+    text("processed",s.processed_frames);
+    const items = valid && s.detections.length ? s.detections.map(d => d.name + " · " + (d.confidence*100).toFixed(1) + "%") : [valid ? "No detections in latest frame" : "Waiting for current inference…"];
+    $("detections").replaceChildren(...items.map(value => { const li=document.createElement("li"); li.textContent=value; return li; }));
+    if (s.error) text("notice",s.error);
+    const key=JSON.stringify(s.events);
+    if (key!==lastEvents) {
+      $("activity").replaceChildren(...s.events.map(e => {
+        const card=document.createElement("div");card.className="activity-item";
+        const t=document.createElement("div");t.className="activity-time";t.textContent=e.time;
+        const c=document.createElement("div");c.className="activity-content";c.textContent=e.message;
+        card.append(t,c);return card;
+      }));
+      lastEvents=key;
+    }
+    $("save").disabled=!valid;
+  } catch (err) {
+    setState("Disconnected");
+    text("notice","Local server unavailable: " + err.message);
+    for (const id of ["count","detectorCount","latency","fps","age"]) text(id,"—");
+    $("detections").textContent="No current results";
+    $("save").disabled=true;
+  } finally { setTimeout(poll,700); }
+}
+$("reconnect").addEventListener("click",()=>{ for(const kind of ["raw","annotated"]) $(kind).src="/stream/"+kind+"?t="+Date.now(); });
+$("save").disabled=true;
+$("save").addEventListener("click",()=>{window.location.href="/snapshot";});
+poll();
+</script>
+</body></html>
