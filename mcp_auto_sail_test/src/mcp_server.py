@@ -33,6 +33,7 @@ import math
 from datetime import datetime
 from typing import Optional
 from mcp.server.fastmcp import FastMCP
+from helm_guard import guard_heading, guard_speed, signed_turn
 from rfdetr_detection import detect_vessels_rfdetr as _detect_vessels_rfdetr
 from llm_maritime_detection import detect_llm_maritime as _detect_llm_maritime
 
@@ -112,12 +113,19 @@ def set_heading(new_heading: float) -> dict:
         Confirmation with old and new heading
     """
     old_heading = vessel_state["heading"]
-    vessel_state["heading"] = new_heading % 360
+    guard = guard_heading(old_heading, new_heading)
+    if not guard["ok"]:
+        return {"status": "rejected", "old_heading": old_heading,
+                "new_heading": old_heading, "reason": guard["reason"]}
+    vessel_state["heading"] = guard["heading"]
+    turn = signed_turn(old_heading, vessel_state["heading"])
     return {
-        "status": "success",
+        "status": "limited" if guard["limited"] else "success",
         "old_heading": old_heading,
         "new_heading": vessel_state["heading"],
-        "turn_direction": "starboard" if (new_heading - old_heading) % 360 < 180 else "port"
+        "requested_heading": guard["requested"],
+        "turn_direction": "none" if turn == 0 else ("starboard" if turn > 0 else "port"),
+        "reason": guard["reason"]
     }
 
 
@@ -133,11 +141,17 @@ def set_speed(new_speed: float) -> dict:
         Confirmation with old and new speed
     """
     old_speed = vessel_state["speed"]
-    vessel_state["speed"] = max(0, min(15, new_speed))
+    guard = guard_speed(old_speed, new_speed)
+    if not guard["ok"]:
+        return {"status": "rejected", "old_speed": old_speed,
+                "new_speed": old_speed, "reason": guard["reason"]}
+    vessel_state["speed"] = guard["speed"]
     return {
-        "status": "success",
+        "status": "limited" if guard["limited"] else "success",
         "old_speed": old_speed,
-        "new_speed": vessel_state["speed"]
+        "new_speed": vessel_state["speed"],
+        "requested_speed": guard["requested"],
+        "reason": guard["reason"]
     }
 
 
