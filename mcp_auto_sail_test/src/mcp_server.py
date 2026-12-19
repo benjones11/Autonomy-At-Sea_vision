@@ -38,6 +38,7 @@ from rfdetr_detection import detect_vessels_rfdetr as _detect_vessels_rfdetr
 from llm_maritime_detection import detect_llm_maritime as _detect_llm_maritime
 
 # Import vision module for segmentation
+from freshness import report_freshness
 from vision import (
     capture_environment as _capture_environment,
     segment_navigable_water as _segment_navigable_water,
@@ -308,6 +309,7 @@ def segment_navigable_water(wind_direction: float = 0.0) -> dict:
 
 
 @mcp.tool()
+@report_freshness(get_current_capture_status)
 def check_for_obstacles() -> dict:
     """
     Analyze segmentation for sharp distance contrasts that may indicate vessels.
@@ -551,6 +553,7 @@ def analyze_environment(
 
 
 @mcp.tool()
+@report_freshness(get_current_capture_status)
 def check_water_ahead(distance_meters: float = 50.0) -> dict:
     """
     Quick check if there is navigable water ahead.
@@ -660,6 +663,7 @@ def query_path(start_wp: str, end_wp: str) -> dict:
 # ===============================================================================
 
 @mcp.tool()
+@report_freshness(get_current_capture_status)
 def check_colregs_situation() -> dict:
     """
     Analyze the current situation for COLREGS compliance.

@@ -18,3 +18,7 @@ DEFAULT_LATITUDE = 37.8044  # San Francisco Bay
 DEFAULT_LONGITUDE = -122.2712
 DEFAULT_HEADING = 45.0  # degrees
 DEFAULT_SPEED = 5.0  # knots
+
+# Data freshness (requirement SN-P3): tool results based on a capture older
+# than this are marked stale. Override with the MAX_DATA_AGE_S env variable.
+STALE_AFTER_SECONDS = 2.0
