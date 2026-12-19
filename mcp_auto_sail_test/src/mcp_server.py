@@ -54,6 +54,7 @@ from vision import (
 )
 
 # Import YOLO module for vessel detection
+from colregs_fusion import fuse as fuse_colregs
 from yolo_detection import (
     detect_vessels as _detect_vessels,
     detect_vessels_from_capture as _detect_vessels_from_capture,
@@ -674,42 +675,37 @@ def check_colregs_situation() -> dict:
             "recommendation": "Maintain visual lookout"
         }
     
-    colregs = yolo_result.get("colregs_summary", {})
     detections = yolo_result.get("detections", [])
-    
-    # Build recommendations
+
+    # Segmentation is cached per capture by analyze_environment(); reuse it so
+    # a DANGER reading is never overridden by an empty YOLO result.
+    try:
+        segmentation = _segment_navigable_water()
+    except Exception as e:  # keep COLREGS check working if segmentation fails
+        segmentation = {"status": "error", "error": str(e)}
+
+    fused = fuse_colregs(detections, segmentation, get_colregs_action)
+
     recommendations = []
-    risk_level = "low"
-    
-    for det in detections:
-        vessel_type = det.get("vessel_type")
-        bearing = det.get("estimated_bearing_deg", 0)
-        action = get_colregs_action(vessel_type, bearing)
-        
-        if action.get("action") == "GIVE_WAY":
-            risk_level = "high" if det.get("confidence", 0) > 0.7 else "medium"
-            recommendations.append({
-                "vessel": vessel_type,
-                "bearing": bearing,
-                "action": action["action"],
-                "rule": action["rule"],
-                "urgency": "immediate" if risk_level == "high" else "monitor"
-            })
-        else:
-            recommendations.append({
-                "vessel": vessel_type,
-                "bearing": bearing,
-                "action": action["action"],
-                "rule": action["rule"],
-                "urgency": "none"
-            })
-    
+    for a in fused["actions"]:
+        urgent = a["action"] in ("GIVE_WAY", "ALTER_STARBOARD", "AVOID_OBSTACLE", "CAUTION")
+        recommendations.append({
+            "vessel": a["vessel_type"],
+            "bearing": a["relative_bearing"],
+            "action": a["action"],
+            "rule": a["rule"],
+            "urgency": ("immediate" if fused["risk_level"] == "high" else "monitor") if urgent else "none",
+        })
+
     return {
         "status": "analyzed",
-        "risk_level": risk_level,
+        "risk_level": fused["risk_level"],
         "detection_count": len(detections),
-        "action_required": colregs.get("action_required", False),
-        "summary": colregs.get("message", ""),
+        "action_required": fused["action_required"],
+        "overall_action": fused["overall_action"],
+        "summary": fused["summary"],
+        "hazard_sources": fused["hazard_sources"],
+        "segmentation_navigability": segmentation.get("navigability"),
         "recommendations": recommendations
     }
 
